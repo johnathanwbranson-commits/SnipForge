@@ -1,0 +1,11 @@
+*.exe
+*.pdb
+*.zip
+*.ico
+*-test.txt
+test-error.txt
+workflow-progress.txt
+design-test.png
+.vs/
+bin/
+obj/

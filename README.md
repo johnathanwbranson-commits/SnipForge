@@ -1,0 +1,52 @@
+# SnipForge
+
+**A free, open-source Snagit replacement for everyday screen capture on Windows.**
+
+SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, mark what matters, hide sensitive details, and paste or save the result. It brings screenshots, annotations, text extraction, and short recordings together in one desktop app. There’s no SnipForge account or subscription.
+
+[Download the Windows installer](https://github.com/johnathanwbranson-commits/SnipForge/releases/latest) · [Visit the project site](https://johnathanwbranson-commits.github.io/SnipForge/)
+
+![SnipForge editing a sample purchase order lookup with an arrow, a callout, and a numbered marker](docs/images/editor.png)
+
+## What you can do
+
+| Task | SnipForge tools |
+| --- | --- |
+| Capture a screen | Region, window, full desktop, delayed capture, and vertical scrolling capture |
+| Explain a step | Arrows, callouts, numbered markers, text, shapes, highlights, and freehand drawing |
+| Hide sensitive details | Manually cover areas with solid redaction, blur, or pixelation |
+| Edit and export | On-canvas crop and resize handles, rotate and flip, undo and redo, PNG/JPEG, and clipboard |
+| Reuse a capture | Search local history, star frequently used snips, or extract text with Windows OCR |
+| Record a demo | MP4 or GIF with a floating timer and Stop button. Requires FFmpeg. |
+
+![SnipForge crop handles framing the sample capture](docs/images/crop.png)
+
+## Getting started
+
+1. Download `SnipForge-Setup.exe` from the [latest release](https://github.com/johnathanwbranson-commits/SnipForge/releases/latest) and run it on 64-bit Windows. This build is unsigned.
+2. Open SnipForge from Start or the desktop. Press **Ctrl+Shift+F9** and drag to capture a region.
+3. Choose an editor tool. Then select **Copy image** to paste the result or **Save image** to export it.
+4. Use **Ctrl+Shift+F8** to start a recording. Choose a destination and use **Stop** on the floating bar when finished. Both shortcuts can be changed in **Settings**.
+
+SnipForge uses .NET Framework 4.8. Recording requires FFmpeg on your Windows PATH or in the installed app directory. The installer does not include FFmpeg. Text extraction uses Windows OCR with an installed OCR language. Captures are stored locally. Manually redacting an edited export does not change the original in capture history.
+
+## Build from source
+
+On 64-bit Windows, run the following from the repository in PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1
+```
+
+The build uses the Windows .NET Framework compiler and creates `SnipForge.exe` and `SnipForge-Setup.exe`. The build does not download dependencies.
+
+```powershell
+Start-Process .\SnipForge.exe -ArgumentList '--self-test' -Wait
+Start-Process .\SnipForge.exe -ArgumentList '--studio-test' -Wait
+```
+
+Report bugs or suggest improvements through [GitHub Issues](https://github.com/johnathanwbranson-commits/SnipForge/issues). To uninstall, use **Settings → Apps → Installed apps**. The uninstaller keeps your capture history and preferences.
+
+## License
+
+SnipForge is released under the [MIT License](LICENSE). Snagit is a TechSmith product. SnipForge is an independent project and is unaffiliated with TechSmith.

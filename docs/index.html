@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SnipForge is a free, open-source Snagit replacement for Windows screenshots, annotations, and screen recording.">
+<title>SnipForge | Open-source Snagit replacement for Windows</title>
+<link rel="icon" href="images/icon.png" type="image/png">
+<style>
+:root{color-scheme:dark;--bg:#13151a;--card:#1c2028;--line:#343942;--text:#f2f4f8;--muted:#bcc1ca;--accent:#ffac70}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+header,main,footer{max-width:1152px;margin:auto;padding-inline:clamp(18px,5vw,48px)}
+header{display:flex;justify-content:space-between;align-items:center;min-height:72px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;gap:10px;align-items:center;color:var(--text);text-decoration:none;font-size:1.15rem;font-weight:700}
+.brand img{width:34px;height:34px}
+.hero{padding-block:clamp(44px,8vw,95px) 28px}
+h1{font-size:clamp(2.2rem,6vw,4.75rem);line-height:1.05;letter-spacing:-.055em;max-width:850px;margin:0 0 18px}
+h2{font-size:clamp(1.5rem,3vw,2.15rem);letter-spacing:-.035em;margin:0 0 12px}
+p{color:var(--muted);max-width:68ch}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.button{display:inline-block;border:1px solid var(--line);padding:10px 15px;border-radius:8px;text-decoration:none;font-weight:700;color:var(--text)}
+.primary{background:var(--accent);color:#1d1510;border-color:var(--accent)}
+figure{margin:0 0 38px}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+figcaption{margin-top:8px;color:var(--muted);font-size:.93rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 38px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 18px}
+h3{margin:0} article p{margin:4px 0 0}
+footer{border-top:1px solid var(--line);padding-block:18px 36px;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><img src="images/icon.png" alt="">SnipForge</a><a href="https://github.com/johnathanwbranson-commits/SnipForge">GitHub</a></header>
+<main>
+<section class="hero">
+<h1>A free, open-source Snagit replacement for Windows</h1>
+<p>SnipForge was built to replace Snagit for everyday screenshots, annotated instructions, and short recordings. Capture what’s on screen, mark what matters, and paste or save it in seconds. Your capture history stays on your PC.</p>
+<div class="links"><a class="button primary" href="https://github.com/johnathanwbranson-commits/SnipForge/releases/latest/download/SnipForge-Setup.exe">Download for Windows</a><a class="button" href="https://github.com/johnathanwbranson-commits/SnipForge">View source</a></div>
+<p>64-bit Windows · MIT license · Unsigned installer · FFmpeg required for recording</p>
+</section>
+<figure><img src="images/editor.png" width="1230" height="800" alt="SnipForge editor with an orange arrow and numbered annotation on a sample order lookup screen"><figcaption>Explain a step with an arrow, callout, or numbered marker.</figcaption></figure>
+<h2>From screenshot to something you can send</h2>
+<div class="cards">
+<article><h3>Capture</h3><p>Grab a region, window, full desktop, or scrolling content with a configurable shortcut.</p></article>
+<article><h3>Explain and redact</h3><p>Add visual instructions and manually cover sensitive details before you export.</p></article>
+<article><h3>Reuse and record</h3><p>Search past captures, extract on-screen text, or record MP4 and GIF with a visible timer.</p></article>
+</div>
+<figure><img src="images/crop.png" width="1230" height="800" loading="lazy" alt="SnipForge editor shows visible crop handles surrounding the sample screenshot"><figcaption>Crop and resize with handles directly on the image.</figcaption></figure>
+</main>
+<footer>SnipForge is an independent project. Snagit is a TechSmith product. <a href="https://github.com/johnathanwbranson-commits/SnipForge/blob/main/LICENSE">MIT license</a></footer>
+</body>
+</html>
