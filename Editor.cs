@@ -39,20 +39,20 @@ sealed partial class MainWindow {
         AddTile("Redo", "\u21B7", delegate { EndGeometry(); Travel(redo,undo); });
 
         properties.Dock = DockStyle.Right;
-        properties.Width = 201;
+        properties.Width = 198;
         properties.BackColor = PanelColor;
-        properties.Padding = new Padding(12);
+        properties.Padding = new Padding(10,8,6,6);
         properties.FlowDirection = FlowDirection.TopDown;
         properties.WrapContents = false;
         properties.AutoScroll = true;
         toolTitle.Width = 162;
-        toolTitle.Height = 27;
+        toolTitle.Height = 24;
         toolTitle.Font = new Font("Segoe UI Variable Display",13,FontStyle.Bold);
         toolHelp.Width = 162;
-        toolHelp.Height = 48;
+        toolHelp.Height = 55;
         toolHelp.ForeColor = Muted;
         liveSize.Width = 162;
-        liveSize.Height = 27;
+        liveSize.Height = 21;
         liveSize.ForeColor = Ember;
         toolOptions.AutoSize = true;
         toolOptions.FlowDirection = FlowDirection.TopDown;
@@ -80,6 +80,8 @@ sealed partial class MainWindow {
     void AddTile(string name,string glyph,Action action) {
         var tile = new ToolTile(name,glyph);
         tiles.Add(name,tile);
+        tile.Font = Font;
+        tile.Width = Math.Max(44,TextRenderer.MeasureText(name,Font,Size.Empty,TextFormatFlags.SingleLine).Width+11);
         editor.Controls.Add(tile);
         tile.Click += delegate { if (current != null) ActionSafe(action); };
         Hint(tile,ToolInstruction(name));
@@ -111,10 +113,10 @@ sealed partial class MainWindow {
         preview.Invalidate();
     }
 
-    void InspectorButton(string label,Action run) {
-        var button = ActionButton(label,delegate { if (current != null) ActionSafe(run); });
+    void InspectorButton(string label,Action run,bool primary = false) {
+        var button = ActionButton(label,delegate { if (current != null) ActionSafe(run); },primary);
         button.AutoSize = false;
-        button.Size = new Size(78,31);
+        button.Size = new Size(96,28);
         button.Margin = new Padding(0,0,4,4);
         toolOptions.Controls.Add(button);
         Hint(button,label);
@@ -130,19 +132,23 @@ sealed partial class MainWindow {
         toolTitle.Text = Tool;
         toolHelp.Text = ToolInstruction(Tool);
         UpdateLiveSize();
+        properties.Visible = current != null;
         properties.Enabled = current != null;
         if (IsTransform) {
             if (Tool == "Resize") toolOptions.Controls.Add(lockRatio);
-            InspectorButton("Apply",ApplyGeometry);
+            InspectorButton("Apply",ApplyGeometry,true);
             InspectorButton("Reset",ResetGeometryFrame);
             if (Tool == "Resize") InspectorButton("Exact size",delegate { ResizeImage(); ResetGeometryFrame(); });
         } else if (new[] {"Arrow","Rectangle","Ellipse","Freehand","Text","Callout","Step","Highlight"}.Contains(Tool)) {
             var colors = new FlowLayoutPanel { Width = 165, Height = 32, WrapContents = false, Margin = Padding.Empty };
             foreach (Color color in new[] {Accent,Color.FromArgb(89,183,255),Color.FromArgb(98,221,166),Color.White}) {
-                var swatch = new Button { BackColor = color, FlatStyle = FlatStyle.Flat, Width = 30, Height = 25,
-                    Margin = new Padding(0,0,7,0), Text = color == mark ? "\u2713" : "", ForeColor = Background };
-                swatch.FlatAppearance.BorderColor = color == mark ? Ink : Border;
-                swatch.Click += delegate { mark = color; RefreshInspector(); };
+                var swatch = (ForgeButton)ActionButton(color == mark ? "\u2713" : "",delegate { mark = color; RefreshInspector(); });
+                swatch.AutoSize = false;
+                swatch.MinimumSize = Size.Empty;
+                swatch.Size = new Size(30,25);
+                swatch.Swatch = color;
+                swatch.Selected = color == mark;
+                swatch.AccessibleName = color == Accent ? "Orange" : color == Color.White ? "White" : color.B > color.G ? "Blue" : "Green";
                 colors.Controls.Add(swatch);
                 Hint(swatch,"Set annotation color");
             }
@@ -180,7 +186,7 @@ sealed partial class MainWindow {
             });
         });
         button.AutoSize = false;
-        button.Size = new Size(79,30);
+        button.Size = new Size(80,29);
         button.Margin = new Padding(0,0,4,4);
         row.Controls.Add(button);
         Hint(button,caption == "Flip H" ? "Flip horizontally" : caption == "Flip V" ? "Flip vertically" : caption.StartsWith("Left") ? "Rotate counterclockwise by 90 degrees" : "Rotate clockwise by 90 degrees");
@@ -431,7 +437,7 @@ sealed partial class MainWindow {
 
     sealed class ToolTile : Button {
         readonly string glyph;
-        bool hovered;
+        bool hovered, pressed;
         public bool Selected;
         static readonly Font GlyphFont = new Font("Segoe UI Symbol",16);
         public ToolTile(string name,string icon) {
@@ -439,26 +445,37 @@ sealed partial class MainWindow {
             glyph=icon;
             FlatStyle=FlatStyle.Flat;
             AccessibleName=name;
-            Size=new Size(name == MoveTool ? 95 : name == "Rectangle" || name == "Freehand" || name == "Highlight" || name == "Pixelate" ? 74 : 58,49);
-            Margin=new Padding(2,1,2,1);
+            Height = 45;
+            Margin=new Padding(1,1,1,1);
             Cursor=Cursors.Hand;
             SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);
         }
         protected override void OnMouseEnter(EventArgs e) { hovered=true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hovered=false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { pressed = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { pressed = false; Invalidate(); base.OnMouseCaptureChanged(e); }
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { pressed = true; Invalidate(); } base.OnKeyDown(e); }
+        protected override void OnKeyUp(KeyEventArgs e) { pressed = false; Invalidate(); base.OnKeyUp(e); }
+        protected override void OnLostFocus(EventArgs e) { pressed = false; Invalidate(); base.OnLostFocus(e); }
+
         protected override void OnPaint(PaintEventArgs e) {
             e.Graphics.Clear(PanelColor);
-            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-            using (var path=Rounded(new Rectangle(1,1,Width-3,Height-3),7))
-            using (var fill=new SolidBrush(Selected ? Color.FromArgb(64,46,37) : hovered ? Hover : PanelColor))
-            using (var outline=new Pen(Selected || Focused ? Accent : Border)) {
-                e.Graphics.FillPath(fill,path);
-                if (Selected || Focused || hovered) e.Graphics.DrawPath(outline,path);
+            var bounds = new Rectangle(1,1,Width-3,Height-3);
+            bool emphasis = Enabled && (Selected || hovered || pressed);
+            Color fill = !Enabled ? PanelColor : pressed ? Background : Selected ? Color.FromArgb(72,52,40) : hovered ? Hover : Surface;
+            Color tone = !Enabled ? Muted : Selected ? Ember : Ink;
+            Color edge = Enabled && Selected ? Accent : Border;
+            if (SystemInformation.HighContrast) {
+                fill = emphasis ? SystemColors.Highlight : SystemColors.Control;
+                tone = !Enabled ? SystemColors.GrayText : emphasis ? SystemColors.HighlightText : SystemColors.ControlText;
+                edge = SystemColors.ControlText;
             }
-            var tone = !Enabled ? Muted : Selected ? Ember : Ink;
-            TextRenderer.DrawText(e.Graphics,glyph,GlyphFont,new Rectangle(0,1,Width,27),tone,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(1,28,Width-2,18),tone,
-                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            PaintPlate(e.Graphics,bounds,7,fill,edge);
+            int glyphHeight = Height*53/100;
+            const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            TextRenderer.DrawText(e.Graphics,glyph,GlyphFont,new Rectangle(0,1,Width,glyphHeight),tone,flags);
+            TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(1,glyphHeight,Width-2,Height-glyphHeight-3),tone,flags);
+            if (Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(bounds,-3,-3),tone,fill);
         }
     }
 }

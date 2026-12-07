@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -6,10 +6,10 @@ using System.Linq;
 using System.Windows.Forms;
 
 sealed partial class MainWindow {
-    static readonly Color Surface = Color.FromArgb(32,35,42);
-    static readonly Color Border = Color.FromArgb(55,60,70);
-    static readonly Color Hover = Color.FromArgb(45,50,59);
-    static readonly Color Ember = Color.FromArgb(255,174,111);
+    static Color Surface { get { return SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(37,45,43); } }
+    static Color Border { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(62,73,69); } }
+    static Color Hover { get { return SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(49,62,57); } }
+    static Color Ember { get { return SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(255,174,111); } }
     readonly ToolTip hints = new ToolTip { InitialDelay = 360, ReshowDelay = 90, AutoPopDelay = 7000, ShowAlways = true,
         OwnerDraw = true, UseAnimation = false, UseFading = false };
     readonly Dictionary<string,string> descriptions = new Dictionary<string,string> {
@@ -63,21 +63,32 @@ sealed partial class MainWindow {
         }
     }
 
+    Control brandLogo;
+
     void AddTitleBar() {
-        var title = new Panel { Dock = DockStyle.Top, Height = 67, Padding = new Padding(20,0,8,0), BackColor = PanelColor };
+        var title = new Panel { Dock = DockStyle.Top, Height = 62, Padding = new Padding(16,0,10,0), BackColor = Surface };
         var wordmark = new Label { Dock = DockStyle.Left, Width = 250, Text = "SnipForge", ForeColor = Ink,
-            Font = new Font("Segoe UI Variable Display",23,FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
+            Font = new Font("Segoe UI",20,FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
         var controls = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 140, FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false, Padding = new Padding(0,14,0,0) };
         var minimize = Caption("\u2212","Minimize",delegate { WindowState = FormWindowState.Minimized; });
         var maximize = Caption("\u25A1","Maximize",ToggleMaximize);
         var close = Caption("\u00D7","Close",Close);
         controls.Controls.AddRange(new Control[] { minimize,maximize,close });
+        brandLogo = new Panel { Dock = DockStyle.Left, Width = 51, AccessibleName = "SnipForge logo",
+            AccessibleRole = AccessibleRole.Graphic };
+        brandLogo.Paint += delegate(object sender, PaintEventArgs e) {
+            int side = Math.Min(brandLogo.Width-10,brandLogo.Height-12);
+            if (appIcon != null && side > 0)
+                e.Graphics.DrawIcon(appIcon,new Rectangle(2,(brandLogo.Height-side)/2,side,side));
+        };
+        brandLogo.MouseDown += DragTitle;
         title.Controls.Add(wordmark);
+        title.Controls.Add(brandLogo);
         title.Controls.Add(controls);
         title.Paint += delegate(object sender, PaintEventArgs e) {
             using (var pen = new Pen(Border)) e.Graphics.DrawLine(pen,0,title.Height-1,title.Width,title.Height-1);
-            using (var pen = new Pen(Accent,3)) e.Graphics.DrawLine(pen,0,0,0,title.Height-1);
+
         };
         title.MouseDown += DragTitle;
         wordmark.MouseDown += DragTitle;
@@ -130,7 +141,19 @@ sealed partial class MainWindow {
 
     sealed class ForgeButton : Button {
         readonly bool primary;
-        bool hover, pressed;
+        bool hover, pressed, keyPressed;
+        public Color Swatch { get; set; }
+        public bool Selected { get; set; }
+        public Rectangle LabelBounds {
+            get {
+                int inset = TextAlign == ContentAlignment.MiddleLeft ? Padding.Left : 4;
+                return Rectangle.Inflate(ClientRectangle,-inset,-2);
+            }
+        }
+        public override Size GetPreferredSize(Size proposedSize) {
+            var label = TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            return new Size(label.Width+Padding.Horizontal+4,Math.Max(MinimumSize.Height,label.Height+Padding.Vertical+6));
+        }
         public ForgeButton(bool primary) {
             this.primary = primary;
             SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint,true);
@@ -140,23 +163,73 @@ sealed partial class MainWindow {
         protected override void OnMouseLeave(EventArgs e) { hover = false; pressed = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { pressed = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { pressed = false; Invalidate(); base.OnMouseCaptureChanged(e); }
+        protected override void OnKeyDown(KeyEventArgs e) {
+            if (e.KeyCode == Keys.Space) { keyPressed = true; Invalidate(); }
+            base.OnKeyDown(e);
+        }
+        protected override void OnKeyUp(KeyEventArgs e) { keyPressed = false; Invalidate(); base.OnKeyUp(e); }
+        protected override void OnLostFocus(EventArgs e) { keyPressed = false; Invalidate(); base.OnLostFocus(e); }
+
         protected override void OnPaint(PaintEventArgs e) {
             e.Graphics.Clear(Parent == null ? Background : Parent.BackColor);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var bounds = new Rectangle(1,1,Width-3,Height-3);
-            if (bounds.Width < 12 || bounds.Height < 12) return;
-            Color fill = !Enabled ? PanelColor : primary ? (pressed ? Accent : hover ? Ember : Accent) : pressed ? PanelColor : hover ? Hover : Surface;
-            Color text = !Enabled ? Muted : primary ? Background : Ink;
-            using (var path = Rounded(bounds,8))
-            using (var brush = new SolidBrush(fill))
-            using (var outline = new Pen(Focused ? Ember : primary && Enabled ? fill : Border)) {
-                e.Graphics.FillPath(brush,path);
-                e.Graphics.DrawPath(outline,path);
+            if (bounds.Width < 8 || bounds.Height < 8) return;
+            bool active = pressed || keyPressed;
+            bool highContrast = SystemInformation.HighContrast;
+            Color fill = !Enabled ? PanelColor : primary ? (active ? Color.FromArgb(220,132,75) : hover ? Ember : Accent) :
+                !Swatch.IsEmpty ? Swatch : active ? Background : hover || Selected ? Hover : Surface;
+            Color text = !Enabled ? Muted : primary || !Swatch.IsEmpty ? Color.FromArgb(20,24,22) : Ink;
+            Color edge = Selected ? Accent : primary && Enabled ? fill : Border;
+            if (highContrast) {
+                bool emphasis = Enabled && (primary || Selected || hover || active);
+                fill = emphasis ? SystemColors.Highlight : SystemColors.Control;
+                text = !Enabled ? SystemColors.GrayText : emphasis ? SystemColors.HighlightText : SystemColors.ControlText;
+                edge = SystemColors.ControlText;
             }
-            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix |
+            PaintPlate(e.Graphics,bounds,7,fill,edge);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                 (TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter);
-            var label = TextAlign == ContentAlignment.MiddleLeft ? Rectangle.Inflate(bounds,-10,0) : bounds;
-            TextRenderer.DrawText(e.Graphics,Text,Font,label,text,flags);
+            TextRenderer.DrawText(e.Graphics,Text,Font,LabelBounds,text,flags);
+            if (Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(bounds,-3,-3),text,fill);
+        }
+    }
+
+    sealed class FilterToggle : CheckBox {
+        bool hover, pressed;
+        public FilterToggle() {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint,true);
+            Cursor = Cursors.Hand;
+        }
+        public override Size GetPreferredSize(Size proposedSize) {
+            var label = TextRenderer.MeasureText(Text,Font);
+            return new Size(label.Width+20,Math.Max(32,label.Height+10));
+        }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { pressed = e.Button == MouseButtons.Left; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseCaptureChanged(EventArgs e) { pressed = false; Invalidate(); base.OnMouseCaptureChanged(e); }
+        protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
+        protected override void OnPaint(PaintEventArgs e) {
+            e.Graphics.Clear(Parent == null ? PanelColor : Parent.BackColor);
+            var bounds = new Rectangle(1,1,Width-3,Height-3);
+            bool highContrast = SystemInformation.HighContrast;
+            Color fill = highContrast && (Checked || hover || pressed) ? SystemColors.Highlight :
+                pressed ? Background : Checked || hover ? Hover : Surface;
+            Color text = !Enabled ? Muted : fill == SystemColors.Highlight ? SystemColors.HighlightText : Checked ? Ember : Ink;
+            PaintPlate(e.Graphics,bounds,7,fill,Checked ? Accent : Border);
+            TextRenderer.DrawText(e.Graphics,Text,Font,bounds,text,TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            if (Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(bounds,-3,-3),text,fill);
+        }
+    }
+
+    static void PaintPlate(Graphics graphics,Rectangle bounds,int radius,Color fill,Color edge) {
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var path = Rounded(bounds,Math.Min(radius,Math.Min(bounds.Width,bounds.Height)/2)))
+        using (var brush = new SolidBrush(fill))
+        using (var outline = new Pen(edge)) {
+            graphics.FillPath(brush,path);
+            graphics.DrawPath(outline,path);
         }
     }
 

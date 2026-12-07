@@ -1,8 +1,8 @@
-﻿# SnipForge 2.3.0
+﻿# SnipForge 2.3.1
 
-- Select a capture and click **Delete** to remove it from capture history. **Clear history** asks for confirmation and removes all captures, including entries hidden by a search or Favorites filter. Deletion applies to history copies and their favorite and OCR records. Files outside the history folder stay in place.
-- Choose **Select/Move** and drag an annotation to reposition it. Move blur, pixelation, redaction, text, arrows, shapes, freehand strokes, highlights, callouts, and numbered steps. The dashed outline shows the selected annotation and follows the drag.
-- Blur and pixelation sample the image at the new location. A move is one Undo or Redo action. PNG, JPEG, and clipboard output use the committed annotation positions.
-- Annotations remain editable within the open editor session, including after crop, resize, rotate, and flip. Saved images and captures opened from history are flattened.
+- The studio header places the shipped SnipForge scissors beside the title. Segoe UI typography, rounded controls, forest and charcoal surfaces, and warm orange accents distinguish capture actions, editor tools and export controls.
+- The sidebar groups Capture, Screen tools and Preferences. Full labels fit in both navigation densities. When the sidebar scrolls, keyboard focus brings each button into view.
+- The editor gives the image more room and highlights the selected tool. The inspector, empty canvas and capture history use the same visual style. Forest and Charcoal remain available as canvas shades.
+- Crop, movable annotations, undo and redo, image export, and history deletion remain available.
 
-This release is for 64-bit Windows with .NET Framework 4.8. The unsigned installer is `SnipForge-Setup.exe`. Screen recording still requires FFmpeg.
+This candidate is for 64-bit Windows with .NET Framework 4.8. The unsigned `SnipForge-Setup.exe` is the standard upgrade installer and was built without running it. Screen recording requires FFmpeg.

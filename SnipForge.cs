@@ -15,7 +15,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SnipForge")]
 [assembly: AssemblyDescription("SnipForge desktop screenshot capture")]
 [assembly: AssemblyProduct("SnipForge")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.3.1.0")]
 
 public class Preferences {
     public uint Modifiers = 6;
@@ -77,11 +77,11 @@ sealed partial class MainWindow : Form {
     [DllImport("dwmapi.dll")]
     static extern int DwmFlush();
 
-    static readonly Color Background = Color.FromArgb(18, 20, 24);
-    static readonly Color PanelColor = Color.FromArgb(25, 28, 34);
-    static readonly Color Ink = Color.FromArgb(236, 242, 250);
-    static readonly Color Muted = Color.FromArgb(168, 176, 191);
-    static readonly Color Accent = Color.FromArgb(248, 155, 89);
+    static Color Background { get { return SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(18,23,22); } }
+    static Color PanelColor { get { return SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(26,33,31); } }
+    static Color Ink { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(237,242,238); } }
+    static Color Muted { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(173,187,180); } }
+    static Color Accent { get { return SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(245,158,98); } }
 
 
     readonly string historyPath;
@@ -93,7 +93,6 @@ sealed partial class MainWindow : Form {
     readonly ListBox history = new HistoryStrip();
     readonly Label shortcut = new Label();
     readonly Label status = new Label();
-    readonly Label placeholder = new Label();
     readonly Button copy;
     readonly Button save;
     readonly Action<DataObject> publishClipboard;
@@ -119,22 +118,23 @@ sealed partial class MainWindow : Form {
         settings = Preferences.Load(settingsPath);
         appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Icon = appIcon;
-        Text = "SnipForge 2.3.0";
+        Text = "SnipForge 2.3.1";
         StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Font;
-        Font = new Font("Segoe UI Variable Text", 10);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96,96);
+        Font = new Font("Segoe UI", 9.5f);
         ClientSize = new Size(1230, 800);
         MinimumSize = new Size(900, 660);
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Background;
         ForeColor = Ink;
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(20,14,20,12), ColumnCount = 1, RowCount = 5 };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16,12,16,10), ColumnCount = 1, RowCount = 5 };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute,176));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute,137));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(grid);
         BuildStudio(grid);
@@ -146,20 +146,16 @@ sealed partial class MainWindow : Form {
         shortcut.Padding = new Padding(8,8,0,0);
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0,0,0,8) };
         copy = ActionButton("Copy image", delegate { CopyCurrent(); });
-        save = ActionButton("Save image", delegate { SaveCurrent(); });
+        save = ActionButton("Save image", delegate { SaveCurrent(); },true);
         actions.Controls.AddRange(new Control[] {copy,save,shortcut});
         grid.Controls.Add(actions,0,0);
 
-        var canvas = new Panel { Dock = DockStyle.Fill, BackColor = Background, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0,0,0,12) };
+        var canvas = new Panel { Dock = DockStyle.Fill, BackColor = Background, Padding = new Padding(1), Margin = new Padding(0,0,0,10) };
         preview.Dock = DockStyle.Fill;
         preview.SizeMode = PictureBoxSizeMode.Zoom;
-        placeholder.Dock = DockStyle.Fill;
-        placeholder.ForeColor = Muted;
-        placeholder.TextAlign = ContentAlignment.MiddleCenter;
-        placeholder.Text = "Your snip will appear here";
+        preview.AccessibleName = "Capture canvas";
+        preview.Paint += DrawEmptyCanvas;
         canvas.Controls.Add(preview);
-        canvas.Controls.Add(placeholder);
-        placeholder.BringToFront();
         BuildEditor(canvas); grid.Controls.Add(canvas, 0, 2);
 
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = PanelColor, Padding = new Padding(10), Margin = new Padding(0) };
@@ -208,8 +204,8 @@ sealed partial class MainWindow : Form {
 
     internal static Button ActionButton(string label, Action action, bool primary = false) {
         var button = new ForgeButton(primary) {
-            Text = label, AutoSize = true, FlatStyle = FlatStyle.Flat, Height = 36,
-            Padding = new Padding(10,2,10,2), Margin = new Padding(0,0,8,0),
+            Text = label, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlatStyle = FlatStyle.Flat, MinimumSize = new Size(0,32),
+            Padding = new Padding(9,2,9,2), Margin = new Padding(0,0,6,3),
             BackColor = primary ? Accent : PanelColor, ForeColor = primary ? Background : Ink,
             UseVisualStyleBackColor = false
         };
@@ -303,7 +299,8 @@ sealed partial class MainWindow : Form {
         editorSource = image == null ? null : image.Clone(new Rectangle(Point.Empty,image.Size),PixelFormat.Format32bppArgb);
         current = image;
         UpdatePreviewImage();
-        placeholder.Visible = image == null;
+        preview.AccessibleDescription = image == null ? "No capture open. Choose Region to start a capture." : null;
+        preview.Invalidate();
         copy.Enabled = save.Enabled = image != null;
         if (old != null) old.Dispose(); ResetEditor();
     }
@@ -453,7 +450,7 @@ static class WindowsIntegration {
         object shortcut = null;
         try {
             shortcut = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell,
-                new object[] { Path.Combine(location, "SnipForge 2.3.0.lnk") });
+                new object[] { Path.Combine(location, "SnipForge 2.3.1.lnk") });
             var type = shortcut.GetType();
             type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { Application.ExecutablePath });
             type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(Application.ExecutablePath) });

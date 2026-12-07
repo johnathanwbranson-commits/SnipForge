@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,12 +11,13 @@ sealed partial class MainWindow {
     readonly Stack<EditState> undo = new Stack<EditState>(), redo = new Stack<EditState>();
     readonly List<Point> strokes = new List<Point>();
     readonly TextBox search = new TextBox();
-    readonly CheckBox favorites = new CheckBox { Text = "Favorites", AutoSize = true, Appearance = System.Windows.Forms.Appearance.Button, FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Ink };
+    readonly CheckBox favorites = new FilterToggle { Text = "Favorites", AutoSize = true, Appearance = System.Windows.Forms.Appearance.Button, FlatStyle = FlatStyle.Flat, BackColor = PanelColor, ForeColor = Ink };
     readonly Dictionary<string, Bitmap> thumbnails = new Dictionary<string, Bitmap>();
     readonly FlowLayoutPanel editor = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
     readonly System.Threading.EventWaitHandle exitSignal;
     FlowLayoutPanel nav;
     Form toolbar;
+    bool compactNavigation;
 
     string selectedTool = "Arrow";
     string activeHistory;
@@ -58,20 +59,24 @@ sealed partial class MainWindow {
     }
 
     void BuildStudio(TableLayoutPanel grid) {
-        nav = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 175, Padding = new Padding(12,20,10,0),
+        nav = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 200, Padding = new Padding(12,10,10,6),
             FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = PanelColor };
         Controls.Add(nav); Shown += delegate { EnableDarkCaption(); };
         nav.SendToBack();
-        nav.Controls.Add(new Label { Text = "CAPTURE", AutoSize = true, ForeColor = Muted, Margin = new Padding(4,4,0,20) });
+        NavGroup("Capture",true);
         Nav("Region", delegate { BeginCapture(); });
         Nav("Window", delegate { CaptureOther("Window", 0); });
         Nav("Full screen", delegate { CaptureOther("Screen", 0); });
         Nav("Delayed capture", ChooseDelay);
         Nav("Scrolling capture", delegate { CaptureOther("Scroll", 0); });
+        NavGroup("Screen tools");
         Nav("Record screen", ToggleRecording);
         Nav("Quick toolbar", ShowToolbar);
+        NavGroup("Preferences");
         Nav("Settings", EditSettings);
         Nav("Appearance", Appearance);
+        nav.FontChanged += delegate { LayoutNavigation(); };
+        Shown += delegate { LayoutNavigation(); };
         editor.WrapContents = true;
         editor.Padding = new Padding(0,5,0,5);
         grid.RowCount = 5;
@@ -80,10 +85,61 @@ sealed partial class MainWindow {
 
     }
 
+    void NavGroup(string title,bool first = false) {
+        nav.Controls.Add(new Label { Text = title, AutoSize = true, ForeColor = Ink,
+            Font = new Font("Segoe UI",9.5f,FontStyle.Bold), Margin = new Padding(4,first ? 1 : 10,0,5) });
+    }
+
     void Nav(string label, Action action) {
-        var button = ActionButton(label, delegate { ActionSafe(action); }, label == "Region");
-        button.AutoSize = false; button.Width = 143; button.TextAlign = ContentAlignment.MiddleLeft;
-        button.Margin = new Padding(0,0,0,7); nav.Controls.Add(button);
+        var button = (ForgeButton)ActionButton(label, delegate { ActionSafe(action); }, label == "Region");
+        button.AutoSize = false;
+        button.TextAlign = ContentAlignment.MiddleLeft;
+        button.Font = new Font("Segoe UI Semibold",9.5f);
+        button.Enter += delegate { nav.ScrollControlIntoView(button); };
+        nav.Controls.Add(button);
+    }
+
+    void LayoutNavigation() {
+        var buttons = nav.Controls.OfType<ForgeButton>().ToArray();
+        if (buttons.Length == 0) return;
+        using (var graphics = nav.CreateGraphics()) {
+            float scale = graphics.DpiX/96f;
+            int gutter = (int)Math.Ceiling(SystemInformation.VerticalScrollBarWidth*scale);
+            int inset = (int)Math.Ceiling((compactNavigation ? 10 : 13)*scale);
+            nav.SuspendLayout();
+            nav.Padding = new Padding(inset,scale > 1 ? inset : 10,inset,6);
+            foreach (var button in buttons) button.Padding = new Padding(inset,0,inset,0);
+            int contentWidth = Math.Max((int)Math.Ceiling((compactNavigation ? 146 : 166)*scale),
+                buttons.Max(button => TextRenderer.MeasureText(graphics,button.Text,button.Font,Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width)+2*inset+4);
+            nav.Width = contentWidth+nav.Padding.Horizontal+gutter;
+            foreach (var button in buttons) {
+                int textHeight = TextRenderer.MeasureText(graphics,button.Text,button.Font,Size.Empty,TextFormatFlags.SingleLine).Height;
+                button.Size = new Size(contentWidth,textHeight+(int)Math.Ceiling((compactNavigation ? 10 : 16)*scale));
+                button.Margin = new Padding(0,0,0,compactNavigation ? 3 : 5);
+            }
+            nav.ResumeLayout(true);
+            // FlowLayoutPanel can undercount the final row when vertical scrolling is active.
+            var last = buttons[buttons.Length-1];
+            nav.AutoScrollMinSize = new Size(0,last.Bottom-nav.AutoScrollPosition.Y+nav.Padding.Bottom);
+        }
+    }
+
+    void DrawEmptyCanvas(object sender,PaintEventArgs e) {
+        if (current != null) return;
+        var area = preview.ClientRectangle;
+        int x = area.Width/2, y = area.Height/2;
+        var frame = new Rectangle(x-23,y-48,46,34);
+        if (area.Height >= 115) {
+            PaintPlate(e.Graphics,frame,7,PanelColor,Border);
+            using (var pen = new Pen(Accent,2)) {
+                e.Graphics.DrawLines(pen,new[] {new Point(x-13,y-22),new Point(x-5,y-31),new Point(x+1,y-25),new Point(x+7,y-34),new Point(x+14,y-25)});
+            }
+        }
+        const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+        using (var heading = new Font(Font,FontStyle.Bold))
+            TextRenderer.DrawText(e.Graphics,"No capture open",heading,new Rectangle(0,y-9,area.Width,24),Ink,flags);
+        TextRenderer.DrawText(e.Graphics,"Choose Region to start a capture.",Font,new Rectangle(0,y+16,area.Width,22),Muted,flags);
     }
     void ActionSafe(Action action) {
         try { action(); }
@@ -265,23 +321,28 @@ sealed partial class MainWindow {
             return form.ShowDialog(this) == DialogResult.OK ? field.Text : null;
         }
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint = "SendMessageW",CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr SendCueBanner(IntPtr window,int message,IntPtr parameter,string text);
+
     void BuildHistory(Panel panel) {
         var filter = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = PanelColor };
-        filter.Controls.Add(new Label { Text = "Capture history", Width = 115, Height = 31,
+        filter.Controls.Add(new Label { Text = "Capture history", Width = 109, Height = 31, Font = new Font(Font,FontStyle.Bold), AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ink });
-        search.Width = 116;
-        search.Margin = new Padding(3,5,8,0);
+        search.Width = 78;
+        search.Margin = new Padding(2,6,6,0);
         search.BorderStyle = BorderStyle.FixedSingle;
         search.BackColor = Surface;
         search.ForeColor = Ink;
         search.AccessibleName = "Search capture history";
+        search.HandleCreated += delegate { SendCueBanner(search.Handle,0x1501,IntPtr.Zero,"Search"); };
         filter.Controls.Add(search);
         Hint(search,"Search by date, filename, or text extracted from a capture.");
-        favorites.Margin = new Padding(3,3,8,0); favorites.FlatAppearance.BorderColor = Border; favorites.FlatAppearance.CheckedBackColor = Hover;
+        favorites.Margin = new Padding(0,0,6,0);
         filter.Controls.Add(favorites);
         filter.Controls.Add(ActionButton("Star capture", delegate { ActionSafe(ToggleFavorite); }));
         var previous = Caption("\u2039","Previous captures",delegate { ((HistoryStrip)history).ScrollBy(-3); });
         var next = Caption("\u203A","Next captures",delegate { ((HistoryStrip)history).ScrollBy(3); });
+        previous.Size = next.Size = new Size(25,32);
         filter.Controls.Add(previous); filter.Controls.Add(next);
         deleteHistory = ActionButton("Delete",delegate { ActionSafe(DeleteSelectedHistory); });
         clearHistory = ActionButton("Clear history",delegate { ActionSafe(ConfirmClearHistory); });
@@ -294,7 +355,7 @@ sealed partial class MainWindow {
         history.DrawMode = DrawMode.OwnerDrawFixed;
         history.MultiColumn = true;
         history.ColumnWidth = 154;
-        history.ItemHeight = 82;
+        history.ItemHeight = 76;
         history.DrawItem += DrawHistory;
         search.TextChanged += delegate { ReloadHistory(); };
         favorites.CheckedChanged += delegate { ReloadHistory(); };
@@ -360,10 +421,17 @@ sealed partial class MainWindow {
         history.Items.Add(new HistoryItem { Path = path, Label = (star ? "★ " : "") + label });
     }
     void DrawHistory(object sender, DrawItemEventArgs e) {
-        if (e.Index < 0) return;
+        if (e.Index < 0) {
+            TextRenderer.DrawText(e.Graphics,"No captures to show",Font,history.ClientRectangle,Muted,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            return;
+        }
         var item = (HistoryItem)history.Items[e.Index];
-        using (var fill = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Hover : Surface))
-            e.Graphics.FillRectangle(fill,Rectangle.Inflate(e.Bounds,-4,-2));
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        bool highContrast = SystemInformation.HighContrast;
+        Color fill = selected ? (highContrast ? SystemColors.Highlight : Hover) : Surface;
+        Color text = highContrast ? (selected ? SystemColors.HighlightText : SystemColors.ControlText) : Ink;
+        PaintPlate(e.Graphics,Rectangle.Inflate(e.Bounds,-5,-3),7,fill,selected ? Accent : Border);
         Bitmap thumbnail;
         if (!thumbnails.TryGetValue(item.Path,out thumbnail)) {
             try {
@@ -380,10 +448,9 @@ sealed partial class MainWindow {
             if (thumbnail != null) thumbnails.Add(item.Path,thumbnail);
         }
         if (thumbnail != null) e.Graphics.DrawImageUnscaled(thumbnail,e.Bounds.X+(e.Bounds.Width-thumbnail.Width)/2,e.Bounds.Y+5);
-        TextRenderer.DrawText(e.Graphics,item.Label,Font,new Rectangle(e.Bounds.X+7,e.Bounds.Y+59,Math.Max(1,e.Bounds.Width-14),20),
-            Ink,TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        if ((e.State & DrawItemState.Selected) != 0) using (var edge = new Pen(Accent)) e.Graphics.DrawRectangle(edge,Rectangle.Inflate(e.Bounds,-5,-3));
-        e.DrawFocusRectangle();
+        TextRenderer.DrawText(e.Graphics,item.Label,Font,new Rectangle(e.Bounds.X+7,e.Bounds.Y+54,Math.Max(1,e.Bounds.Width-14),20),
+            text,TextFormatFlags.EndEllipsis | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        if ((e.State & DrawItemState.Focus) != 0) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(e.Bounds,-8,-5),text,fill);
     }
     void ToggleFavorite() {
         if (activeHistory == null) return;
@@ -420,10 +487,10 @@ sealed partial class MainWindow {
         ApplyAppearance(lines.Length > 0 && lines[0] == "Yes",lines.Length > 1 && lines[1] == "Charcoal");
     }
     void ApplyAppearance(bool compact,bool charcoal) {
-        nav.Width = compact ? 158 : 175;
-        foreach (Button button in nav.Controls.OfType<Button>()) button.Width = compact ? 126 : 143;
-        nav.Padding = compact ? new Padding(8,12,4,0) : new Padding(12,20,10,0);
-        preview.BackColor = placeholder.BackColor = charcoal ? Background : PanelColor;
+        compactNavigation = compact;
+        LayoutNavigation();
+        preview.BackColor = charcoal ? Background :
+            SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(22,33,29);
     }
     void ShowToolbar() {
         if (toolbar == null) {

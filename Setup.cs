@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -7,9 +7,9 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("SnipForge 2.3.0 Setup")]
+[assembly: AssemblyTitle("SnipForge 2.3.1 Setup")]
 [assembly: AssemblyProduct("SnipForge")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.3.1.0")]
 
 static class Setup {
     static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\SnipForge2");
@@ -22,21 +22,21 @@ static class Setup {
     static int Main(string[] args) {
         bool remove = Array.IndexOf(args,"--uninstall") >= 0;
         bool silent = Array.IndexOf(args,"--quiet") >= 0;
-        if (!silent && MessageBox.Show(remove ? "Remove SnipForge 2.3.0? Your captures and preferences will be kept." :
-            "Install SnipForge 2.3.0 for your Windows account?", "SnipForge 2.3.0",MessageBoxButtons.OKCancel,
+        if (!silent && MessageBox.Show(remove ? "Remove SnipForge 2.3.1? Your captures and preferences will be kept." :
+            "Install SnipForge 2.3.1 for your Windows account?", "SnipForge 2.3.1",MessageBoxButtons.OKCancel,
             MessageBoxIcon.Information) != DialogResult.OK) return 2;
         try {
             StopInstalledApplication();
             if (remove) Remove();
             else Install();
             if (!silent) {
-                if (remove) MessageBox.Show("SnipForge 2.3.0 was removed.","SnipForge 2.3.0");
+                if (remove) MessageBox.Show("SnipForge 2.3.1 was removed.","SnipForge 2.3.1");
                 else Process.Start(App);
             }
             return 0;
         } catch (Exception error) {
             if (silent) File.WriteAllText(Path.Combine(Path.GetTempPath(),"SnipForge-Setup-error.txt"),error.ToString());
-            else MessageBox.Show(error.Message,"SnipForge 2.3.0",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            else MessageBox.Show(error.Message,"SnipForge 2.3.1",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -50,7 +50,7 @@ static class Setup {
                 catch (System.ComponentModel.Win32Exception) { continue; }
                 catch (InvalidOperationException) { continue; }
                 if (path.Equals(App,StringComparison.OrdinalIgnoreCase) && !process.WaitForExit(4000))
-                    throw new InvalidOperationException("Exit SnipForge 2.3.0 from the system tray and run setup again.");
+                    throw new InvalidOperationException("Exit SnipForge 2.3.1 from the system tray and run setup again.");
             }
         }
     }
@@ -61,8 +61,8 @@ static class Setup {
         File.Copy(Application.ExecutablePath,Uninstaller,true);
         MigrateHistory(); foreach (string link in Shortcuts()) CreateShortcut(link);
         using (var key = Registry.CurrentUser.CreateSubKey(Entry)) {
-            key.SetValue("DisplayName","SnipForge 2.3.0");
-            key.SetValue("DisplayVersion","2.3.0");
+            key.SetValue("DisplayName","SnipForge 2.3.1");
+            key.SetValue("DisplayVersion","2.3.1");
             key.SetValue("Publisher","SnipForge");
             key.SetValue("InstallLocation",Root);
             key.SetValue("DisplayIcon",App+",0");
@@ -96,8 +96,8 @@ static class Setup {
         else File.Move(temporary,path);
     }
     static string[] Shortcuts() {
-        return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"SnipForge 2.3.0.lnk"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"SnipForge 2.3.0.lnk") };
+        return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"SnipForge 2.3.1.lnk"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"SnipForge 2.3.1.lnk") };
     }
     static void CreateShortcut(string path) {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -109,7 +109,7 @@ static class Setup {
             type.InvokeMember("TargetPath",BindingFlags.SetProperty,null,shortcut,new object[] { App });
             type.InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,shortcut,new object[] { Root });
             type.InvokeMember("IconLocation",BindingFlags.SetProperty,null,shortcut,new object[] { App+",0" });
-            type.InvokeMember("Description",BindingFlags.SetProperty,null,shortcut,new object[] { "Capture, annotate, and record with SnipForge 2.3.0" });
+            type.InvokeMember("Description",BindingFlags.SetProperty,null,shortcut,new object[] { "Capture, annotate, and record with SnipForge 2.3.1" });
             type.InvokeMember("Save",BindingFlags.InvokeMethod,null,shortcut,null);
         } finally {
             if (shortcut != null) Marshal.ReleaseComObject(shortcut);
