@@ -326,7 +326,7 @@ sealed partial class MainWindow {
 
     void BuildHistory(Panel panel) {
         var filter = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = PanelColor };
-        filter.Controls.Add(new Label { Text = "Capture history", Width = 109, Height = 31, Font = new Font(Font,FontStyle.Bold), AutoEllipsis = true,
+        filter.Controls.Add(new Label { Text = "History", Width = 54, Height = 31, Font = new Font(Font,FontStyle.Bold), AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ink });
         search.Width = 78;
         search.Margin = new Padding(2,6,6,0);
@@ -336,10 +336,18 @@ sealed partial class MainWindow {
         search.AccessibleName = "Search capture history";
         search.HandleCreated += delegate { SendCueBanner(search.Handle,0x1501,IntPtr.Zero,"Search"); };
         filter.Controls.Add(search);
+        var guide = ActionButton("&Guide",delegate { ActionSafe(OpenGuide); });
+        guide.Name = "historyGuide";
+        guide.Margin = new Padding(0,0,3,3);
+        filter.Controls.Add(guide);
+        Hint(guide,"Build a PDF guide from saved snips.");
         Hint(search,"Search by date, filename, or text extracted from a capture.");
         favorites.Margin = new Padding(0,0,6,0);
         filter.Controls.Add(favorites);
-        filter.Controls.Add(ActionButton("Star capture", delegate { ActionSafe(ToggleFavorite); }));
+        var star = ActionButton("Star",delegate { ActionSafe(ToggleFavorite); });
+        star.AccessibleName = "Star capture";
+        Hint(star,"Toggle the star on the selected capture.");
+        filter.Controls.Add(star);
         var previous = Caption("\u2039","Previous captures",delegate { ((HistoryStrip)history).ScrollBy(-3); });
         var next = Caption("\u203A","Next captures",delegate { ((HistoryStrip)history).ScrollBy(3); });
         previous.Size = next.Size = new Size(25,32);

@@ -151,7 +151,7 @@ sealed partial class MainWindow {
             }
         }
         public override Size GetPreferredSize(Size proposedSize) {
-            var label = TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            var label = TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.SingleLine);
             return new Size(label.Width+Padding.Horizontal+4,Math.Max(MinimumSize.Height,label.Height+Padding.Vertical+6));
         }
         public ForgeButton(bool primary) {
@@ -188,7 +188,8 @@ sealed partial class MainWindow {
                 edge = SystemColors.ControlText;
             }
             PaintPlate(e.Graphics,bounds,7,fill,edge);
-            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                (ShowKeyboardCues ? (TextFormatFlags)0 : TextFormatFlags.HidePrefix) |
                 (TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter);
             TextRenderer.DrawText(e.Graphics,Text,Font,LabelBounds,text,flags);
             if (Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(bounds,-3,-3),text,fill);

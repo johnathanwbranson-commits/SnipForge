@@ -1,4 +1,38 @@
-# SnipForge 2.3.1 test results
+# SnipForge 2.4.0 candidate verification
+
+Both x64 executables built using the existing Windows .NET Framework compiler. File version is `2.4.0.0` for both. The candidate installer is unsigned.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `SnipForge.exe` and the same app embedded in setup | `FC9AF27826DE6FC4FE654BB84F724F5DCFFF23C63521A25853338D4C57FE10A6` |
+| `SnipForge-Setup.exe` | `A48E6E43113ACEB5CFC26A8D55C9729C08B53BF5CA6FBB454A79F49FE0C041F4` |
+
+| Check | Result |
+| --- | --- |
+| `GuideSmoke.exe` | Exit 0. Focused the real history Guide button and opened its modal dialog with Space. Verified multi-selection, unfiltered history, snip and page previews, both reorder actions, removal, multiline caption focus and Tab, and an empty history. The test submitted a checkout-local path through the native Save dialog. It compared fixture history files, sidecars, and settings byte for byte. |
+| PDF verification | Verified two US Letter pages, page-tree order, cross-reference offsets, title and caption placement, 144 DPI page images, and landscape and portrait aspect ratios. Windows' PDF renderer independently opened both pages at 816 ? 1056 device-independent pixels. Visual inspection confirmed the step order, both captions, and the Japanese and accented Latin glyphs. |
+| Failure cases | Skipped a corrupt file, a GIF named `.png`, and an animated PNG marker in a PNG fixture. Export rejected a missing file, an oversized guide and caption overflow. A failed later page preserved an existing PDF and removed the partial file. Tested successful replacement and rejection of a destination inside capture history. |
+| Built app `--self-test` and `--studio-test` | Both exited 0. Desktop capture mode was excluded. |
+| `InterfaceSmoke.exe after` | Exit 0 at normal and minimum sizes at 96 DPI. The separate 125% and 150% layout checks used simulated scaling. |
+| `EditorSmoke.exe` and `CandidateSmoke.exe` | Both exited 0 using disposable fixtures. Covered editing, image export, injected clipboard and history deletion. |
+
+[View the synthetic Guide dialog](docs/images/guide-dialog.png). The image came from `DrawToBitmap` on the dialog itself.
+
+The first cut uses raster PDF pages, so title and caption text cannot be selected or read by a PDF screen reader. Guide drafts and clickable image callouts are outside this cut. This run did not cover installer execution, recording, assistive technology, live high contrast, or actual per-monitor DPI transitions.
+
+### Reproduce the guide smoke test
+
+Run from this checkout on an interactive Windows session after building the candidate.
+
+```powershell
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $csc /nologo /platform:x64 /win32manifest:app.manifest /win32icon:SnipForge.ico /main:GuideSmoke /out:GuideSmoke.exe SnipForge.cs Studio.cs Media.cs Design.cs Editor.cs Annotations.cs RecordingBar.cs GuideDialog.cs GuidePdf.cs GuideSmoke.cs
+.\GuideSmoke.exe
+```
+
+The optional first and second arguments save a dialog PNG and synthetic PDF, respectively.
+
+## Previous release (2.3.1)
 
 Built the x64 app and unsigned setup with the existing .NET Framework compiler. Both report file version `2.3.1.0`. The app embedded in setup matches the standalone EXE by SHA-256.
 

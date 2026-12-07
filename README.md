@@ -8,6 +8,14 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 
 ![SnipForge 2.3.1 editor with the labeled sidebar, scissors logo, and a synthetic line-art sample](docs/images/editor.png)
 
+## New in 2.4.0
+
+Open **Guide** beside capture history. Select still PNG snips with Ctrl or Shift, then choose **Add selected**. Use **Move up** and **Move down** to set the page order. Enter a guide title and a multiline caption for each step. Select a step to preview its page, then choose **Export PDF** to save locally.
+
+A guide can contain up to 30 steps. The PDF uses one US Letter page per step and fits each image without cropping. Title and caption text are rendered into the page image. The guide stays open for edits until you close it, and its source snips stay in history.
+
+![Guide maker with two synthetic steps and a preview of page one](docs/images/guide-dialog.png)
+
 ## New in 2.3.1
 
 - The grouped sidebar keeps every label readable even in a compact window.
@@ -26,6 +34,7 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 | Explain a step | Arrows, callouts, numbered markers, text, shapes, highlights, and freehand drawing |
 | Hide sensitive details | Manually cover areas with solid redaction, blur, or pixelation |
 | Edit and export | Select/Move annotations, on-canvas crop and resize handles, rotate and flip, undo and redo, PNG/JPEG, and clipboard |
+| Make a guide | Select and reorder history snips, add captions, and export a local PDF |
 | Reuse a capture | Search or star captures, delete one entry or clear local history, and extract text with Windows OCR |
 | Record a demo | MP4 or GIF with a floating timer and Stop button. Requires FFmpeg. |
 

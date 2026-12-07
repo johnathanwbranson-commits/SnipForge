@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -15,7 +15,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SnipForge")]
 [assembly: AssemblyDescription("SnipForge desktop screenshot capture")]
 [assembly: AssemblyProduct("SnipForge")]
-[assembly: AssemblyVersion("2.3.1.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 
 public class Preferences {
     public uint Modifiers = 6;
@@ -118,7 +118,7 @@ sealed partial class MainWindow : Form {
         settings = Preferences.Load(settingsPath);
         appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Icon = appIcon;
-        Text = "SnipForge 2.3.1";
+        Text = "SnipForge 2.4.0";
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96,96);
@@ -450,7 +450,7 @@ static class WindowsIntegration {
         object shortcut = null;
         try {
             shortcut = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell,
-                new object[] { Path.Combine(location, "SnipForge 2.3.1.lnk") });
+                new object[] { Path.Combine(location, "SnipForge 2.4.0.lnk") });
             var type = shortcut.GetType();
             type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { Application.ExecutablePath });
             type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(Application.ExecutablePath) });
