@@ -8,6 +8,11 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 
 ![SnipForge editing a sample purchase order lookup with an arrow, a callout, and a numbered marker](docs/images/editor.png)
 
+## New in 2.3.0
+
+- Move placed annotations with **Select/Move**. Undo reverts the entire move.
+- Use **Delete** or **Clear history** to remove saved history copies without deleting separate exports.
+
 ## What you can do
 
 | Task | SnipForge tools |
