@@ -38,7 +38,7 @@ static class EditorSmoke {
                 }
                 app.ClientSize=new Size(1230,800);
                 Application.DoEvents();
-                Require(tiles.Count == 15 && ((Button)tiles["Arrow"]).Visible,"Visible tools");
+                Require(tiles.Count == 16 && ((Button)tiles["Arrow"]).Visible,"Visible tools");
                 using (var sample = new Bitmap(preview.Image))
                 using (var callout = (Bitmap)typeof(MainWindow).GetMethod("RenderEdit",BindingFlags.Static | BindingFlags.NonPublic)
                     .Invoke(null,new object[] {sample,"Callout",new Point(260,80),new Point(405,130),null,Color.Orange,"Check PO",4})) {
@@ -79,7 +79,7 @@ static class EditorSmoke {
                 Application.DoEvents();
                 using (var snap=new Bitmap(app.Width,app.Height)) {
                     app.DrawToBitmap(snap,new Rectangle(Point.Empty,snap.Size));
-                    snap.Save("editor-test.png");
+                    snap.Save(Path.Combine(data,"editor-test.png"));
                 }
             }
             Console.WriteLine("Passed tool selection, numbered annotations, crop handles, proportional resize, undo, both rotations, both flips and layout.");

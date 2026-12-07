@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -15,7 +15,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SnipForge")]
 [assembly: AssemblyDescription("SnipForge desktop screenshot capture")]
 [assembly: AssemblyProduct("SnipForge")]
-[assembly: AssemblyVersion("2.2.1.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 
 public class Preferences {
     public uint Modifiers = 6;
@@ -96,6 +96,7 @@ sealed partial class MainWindow : Form {
     readonly Label placeholder = new Label();
     readonly Button copy;
     readonly Button save;
+    readonly Action<DataObject> publishClipboard;
     Preferences settings;
     Bitmap current;
     CaptureSession session;
@@ -106,15 +107,19 @@ sealed partial class MainWindow : Form {
 
     public bool HotkeyAvailable { get { return registered; } }
 
-    public MainWindow(EventWaitHandle activation, string dataDirectory = null) {
+    public MainWindow(EventWaitHandle activation, string dataDirectory = null, bool fixtureHotkeys = false, Action<DataObject> clipboardWriter = null) {
+        publishClipboard = clipboardWriter ?? (data => Clipboard.SetDataObject(data,true,5,65));
         string root = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnipForge 2");
+        exitSignal = dataDirectory == null
+            ? new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\SnipForge2.Exit")
+            : new EventWaitHandle(false,EventResetMode.AutoReset);
         historyPath = Path.Combine(root, "History");
         settingsPath = Path.Combine(root, "settings.xml");
         Directory.CreateDirectory(historyPath);
         settings = Preferences.Load(settingsPath);
         appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Icon = appIcon;
-        Text = "SnipForge 2.2.1";
+        Text = "SnipForge 2.3.0";
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Font;
         Font = new Font("Segoe UI Variable Text", 10);
@@ -129,7 +134,7 @@ sealed partial class MainWindow : Form {
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute,146));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute,176));
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(grid);
         BuildStudio(grid);
@@ -167,7 +172,8 @@ sealed partial class MainWindow : Form {
         history.AccessibleName = "Capture history";
         history.SelectedIndexChanged += delegate {
             var item = history.SelectedItem as HistoryItem;
-            if (item == null) return;
+            if (deleteHistory != null) deleteHistory.Enabled = item != null;
+            if (loadingHistory || item == null) return;
             try {
                 using (var image = Image.FromFile(item.Path)) SetCurrent(new Bitmap(image)); activeHistory = item.Path;
                 SetStatus("Opened capture from history.");
@@ -189,12 +195,12 @@ sealed partial class MainWindow : Form {
         menu.Items.Add("Settings", null, delegate { ShowWindow(); EditSettings(); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit SnipForge", null, delegate { exiting = true; Close(); });
-        tray = new NotifyIcon { Icon = appIcon, Text = "SnipForge", ContextMenuStrip = menu, Visible = true };
+        tray = new NotifyIcon { Icon = appIcon, Text = "SnipForge", ContextMenuStrip = menu, Visible = dataDirectory == null };
         tray.DoubleClick += delegate { ShowWindow(); };
         activateTimer = new System.Windows.Forms.Timer { Interval = 250 };
         activateTimer.Tick += delegate { if (exitSignal.WaitOne(0)) { exiting = true; Close(); } else if (activation.WaitOne(0)) ShowWindow(); };
         activateTimer.Start();
-        RegisterShortcut(settings); RegisterRecordShortcut(settings);
+        if (dataDirectory == null || fixtureHotkeys) { RegisterShortcut(settings); RegisterRecordShortcut(settings); }
         RefreshShortcut();
         SetCurrent(null); LoadAppearance();
         ReloadHistory();
@@ -293,6 +299,8 @@ sealed partial class MainWindow : Form {
 
     void SetCurrent(Bitmap image) {
         var old = current;
+        if (editorSource != null) editorSource.Dispose();
+        editorSource = image == null ? null : image.Clone(new Rectangle(Point.Empty,image.Size),PixelFormat.Format32bppArgb);
         current = image;
         UpdatePreviewImage();
         placeholder.Visible = image == null;
@@ -306,13 +314,22 @@ sealed partial class MainWindow : Form {
         public override string ToString() { return Label; }
     }
 
-    void ReloadHistory() {
+    void ReloadHistory(bool restoreSelection = true) {
         history.BeginUpdate();
+        loadingHistory = true;
         try {
             VisibleHistoryClear();
-            foreach (var path in Directory.GetFiles(historyPath, "*.png").OrderByDescending(p => p, StringComparer.Ordinal))
-                AddHistory(path);
-        } finally { history.EndUpdate(); }
+            var paths = HistoryFiles();
+            clearHistory.Enabled = paths.Length != 0;
+            foreach (var path in paths.OrderByDescending(p => p,StringComparer.Ordinal)) AddHistory(path);
+            if (restoreSelection && activeHistory != null)
+                foreach (HistoryItem item in history.Items)
+                    if (item.Path == activeHistory) { history.SelectedItem = item; break; }
+        } finally {
+            loadingHistory = false;
+            deleteHistory.Enabled = history.SelectedIndex >= 0;
+            history.EndUpdate();
+        }
     }
 
     bool TryCopy() {
@@ -324,7 +341,7 @@ sealed partial class MainWindow : Form {
                 var data = new DataObject();
                 data.SetData(DataFormats.Bitmap, true, clipboardImage);
                 data.SetData("PNG", false, png);
-                Clipboard.SetDataObject(data, true, 5, 65);
+                publishClipboard(data);
             }
             return true;
         } catch (ExternalException) { return false; }
@@ -436,7 +453,7 @@ static class WindowsIntegration {
         object shortcut = null;
         try {
             shortcut = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell,
-                new object[] { Path.Combine(location, "SnipForge 2.2.1.lnk") });
+                new object[] { Path.Combine(location, "SnipForge 2.3.0.lnk") });
             var type = shortcut.GetType();
             type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { Application.ExecutablePath });
             type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(Application.ExecutablePath) });

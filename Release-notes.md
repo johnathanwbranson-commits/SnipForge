@@ -1,15 +1,8 @@
-# SnipForge 2.2.1
+﻿# SnipForge 2.3.0 candidate
 
-The first public release of SnipForge, an open-source Snagit replacement for everyday Windows screenshots and short recordings.
+- Select a capture and click **Delete** to remove it from capture history. **Clear history** asks for confirmation and removes all captures, including entries hidden by a search or Favorites filter. Deletion applies to history copies and their favorite and OCR records. Files outside the history folder stay in place.
+- Choose **Select/Move** and drag an annotation to reposition it. Move blur, pixelation, redaction, text, arrows, shapes, freehand strokes, highlights, callouts, and numbered steps. The dashed outline shows the selected annotation and follows the drag.
+- Blur and pixelation sample the image at the new location. A move is one Undo or Redo action. PNG, JPEG, and clipboard output use the committed annotation positions.
+- Annotations remain editable within the open editor session, including after crop, resize, rotate, and flip. Saved images and captures opened from history are flattened.
 
-- Capture regions, windows, the full desktop, delayed shots, and vertical scrolling content.
-- Annotate with arrows, numbered steps, callouts, shapes, and text. Manually redact, blur, or pixelate parts of a capture.
-- Crop and resize with on-canvas handles, rotate or flip, then copy or export as PNG or JPEG.
-- Find saved captures in local history or extract text using Windows OCR.
-- Record MP4 and GIF with an elapsed timer and a floating Stop button. FFmpeg is required for recording.
-
-## Download
-
-Download `SnipForge-Setup.exe` and run it on 64-bit Windows with .NET Framework 4.8. The installer is unsigned. Use `SHA256SUMS.txt` to check the downloaded installer against the published build.
-
-Default shortcuts are **Ctrl+Shift+F9** for a region snip and **Ctrl+Shift+F8** for recording. See the README for build and setup details.
+The unsigned Windows x64 candidate is built with the existing .NET Framework build script. The installer is `SnipForge-Setup.exe`. Screen recording still requires FFmpeg.

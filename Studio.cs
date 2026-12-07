@@ -8,17 +8,20 @@ using System.Linq;
 using System.Windows.Forms;
 
 sealed partial class MainWindow {
-    readonly Stack<Bitmap> undo = new Stack<Bitmap>(), redo = new Stack<Bitmap>();
+    readonly Stack<EditState> undo = new Stack<EditState>(), redo = new Stack<EditState>();
     readonly List<Point> strokes = new List<Point>();
     readonly TextBox search = new TextBox();
     readonly CheckBox favorites = new CheckBox { Text = "Favorites", AutoSize = true, Appearance = System.Windows.Forms.Appearance.Button, FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Ink };
     readonly Dictionary<string, Bitmap> thumbnails = new Dictionary<string, Bitmap>();
     readonly FlowLayoutPanel editor = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-    readonly System.Threading.EventWaitHandle exitSignal = new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\SnipForge2.Exit"); FlowLayoutPanel nav;
+    readonly System.Threading.EventWaitHandle exitSignal;
+    FlowLayoutPanel nav;
     Form toolbar;
 
     string selectedTool = "Arrow";
     string activeHistory;
+    Button deleteHistory, clearHistory;
+    bool loadingHistory;
     Point anchor, tip;
     bool drawing;
     Color mark = Accent;
@@ -96,12 +99,12 @@ sealed partial class MainWindow {
     }
     Point ImagePoint(Point p) {
         var r = PreviewBounds;
-        return new Point(Math.Max(0,Math.Min(current.Width,(p.X-r.X)*current.Width/r.Width)),
-            Math.Max(0,Math.Min(current.Height,(p.Y-r.Y)*current.Height/r.Height)));
+        return new Point(Math.Max(0,Math.Min(current.Width,(int)((p.X-r.X)*(double)current.Width/r.Width))),
+            Math.Max(0,Math.Min(current.Height,(int)((p.Y-r.Y)*(double)current.Height/r.Height))));
     }
     Point PreviewPoint(Point p) {
         var r = PreviewBounds;
-        return new Point(r.X+p.X*r.Width/current.Width,r.Y+p.Y*r.Height/current.Height);
+        return new Point(r.X+(int)(p.X*(double)r.Width/current.Width),r.Y+(int)(p.Y*(double)r.Height/current.Height));
     }
     static Bitmap RenderEdit(Bitmap source, string tool, Point start, Point end, List<Point> path, Color color, string text, int weight = 4) {
         var box = CaptureSession.RegionBetween(start,end,new Rectangle(Point.Empty,source.Size));
@@ -110,79 +113,107 @@ sealed partial class MainWindow {
         if (area && (box.Width < 1 || box.Height < 1)) return null;
         var image = new Bitmap(source);
         try {
-            using (var g = Graphics.FromImage(image))
-            using (var pen = new Pen(color, Math.Max(1, weight)))
-            using (var solid = new SolidBrush(color)) {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                switch (tool) {
-                    case "Arrow":
-                        using (var cap = new AdjustableArrowCap(4,5,true)) { pen.CustomEndCap = cap; g.DrawLine(pen,start,end); }
-                        break;
-                    case "Rectangle": g.DrawRectangle(pen,box); break;
-                    case "Ellipse": g.DrawEllipse(pen,box); break;
-                    case "Freehand": if (path.Count > 1) { pen.LineJoin = LineJoin.Round; g.DrawLines(pen,path.ToArray()); } break;
-                    case "Highlight":
-                        using (var tint = new SolidBrush(Color.FromArgb(95,color))) g.FillRectangle(tint,box);
-                        break;
-                    case "Redact":
-                        g.CompositingMode = CompositingMode.SourceCopy;
-                        g.FillRectangle(Brushes.Black,box); break;
-                    case "Blur":
-                    case "Pixelate":
-                        int step = tool == "Blur" ? 12 : 20;
-                        using (var small = new Bitmap(Math.Max(1,box.Width/step),Math.Max(1,box.Height/step)))
-                        using (var scale = Graphics.FromImage(small)) {
-                            scale.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            scale.DrawImage(source,new Rectangle(Point.Empty,small.Size),box,GraphicsUnit.Pixel);
-                            g.InterpolationMode = tool == "Blur" ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor;
-                            g.PixelOffsetMode = PixelOffsetMode.Half;
-                            g.SetClip(box);
-                            g.DrawImage(small,box);
-                        }
-                        break;
-                    case "Step":
-                        using (var font = new Font("Segoe UI",Math.Max(15,weight*3),FontStyle.Bold,GraphicsUnit.Pixel))
-                        using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
-                            float diameter = Math.Max(29,g.MeasureString(text,font).Width+10);
-                            var badge = new RectangleF(start.X-diameter/2,start.Y-diameter/2,diameter,diameter);
-                            g.FillEllipse(solid,badge);
-                            g.DrawString(text,font,color.GetBrightness()>0.55f ? Brushes.Black : Brushes.White,badge,center);
-                        }
-                        break;
-                    case "Callout":
-                        using (var font = new Font("Segoe UI",Math.Max(14,weight*4),GraphicsUnit.Pixel)) {
-                            var rect = box;
-                            if (rect.Width < 34 || rect.Height < 26) {
-                                var measured = g.MeasureString(text,font,240);
-                                rect = new Rectangle(start.X,start.Y,(int)measured.Width+24,(int)measured.Height+18);
-                            }
-                            if (rect.Width < 18 || rect.Height < 18) break;
-                            using (var bubble = Rounded(rect,7)) g.FillPath(solid,bubble);
-                            g.FillPolygon(solid,new[] { new Point(rect.Left+10,rect.Bottom-2),
-                                new Point(rect.Left+24,rect.Bottom-2),new Point(rect.Left+8,rect.Bottom+10) });
-                            g.DrawString(text,font,color.GetBrightness()>0.55f ? Brushes.Black : Brushes.White,Rectangle.Inflate(rect,-8,-5));
-                        }
-                        break;
-                    case "Text":
-                        using (var font = new Font("Bahnschrift", Math.Max(12,weight*4),FontStyle.Bold,GraphicsUnit.Pixel))
-                            g.DrawString(text,font,solid,start);
-                        break;
-                }
-            }
+            DrawAnnotation(image,tool,start,end,path,color,text,weight);
             return image;
         } catch { image.Dispose(); throw; }
     }
-    void Commit(Bitmap image) {
-        undo.Push(current);
+
+    static void DrawAnnotation(Bitmap image,string tool,Point start,Point end,List<Point> path,Color color,string text,int weight) {
+        var box = CaptureSession.RegionBetween(start,end,new Rectangle(Point.Empty,image.Size));
+        if (tool == "Blur" || tool == "Pixelate") {
+            DrawSamplingEffect(image,box,tool == "Blur");
+            return;
+        }
+        using (var g = Graphics.FromImage(image))
+        using (var pen = new Pen(color, Math.Max(1, weight)))
+        using (var solid = new SolidBrush(color)) {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            switch (tool) {
+                case "Arrow":
+                    using (var cap = new AdjustableArrowCap(4,5,true)) { pen.CustomEndCap = cap; g.DrawLine(pen,start,end); }
+                    break;
+                case "Rectangle": g.DrawRectangle(pen,box); break;
+                case "Ellipse": g.DrawEllipse(pen,box); break;
+                case "Freehand": if (path.Count > 1) { pen.LineJoin = LineJoin.Round; g.DrawLines(pen,path.ToArray()); } break;
+                case "Highlight":
+                    using (var tint = new SolidBrush(Color.FromArgb(95,color))) g.FillRectangle(tint,box);
+                    break;
+                case "Redact":
+                    g.CompositingMode = CompositingMode.SourceCopy;
+                    g.FillRectangle(Brushes.Black,box); break;
+                case "Step":
+                    using (var font = new Font("Segoe UI",Math.Max(15,weight*3),FontStyle.Bold,GraphicsUnit.Pixel))
+                    using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
+                        float diameter = Math.Max(29,g.MeasureString(text,font).Width+10);
+                        var badge = new RectangleF(start.X-diameter/2,start.Y-diameter/2,diameter,diameter);
+                        g.FillEllipse(solid,badge);
+                        g.DrawString(text,font,color.GetBrightness()>0.55f ? Brushes.Black : Brushes.White,badge,center);
+                    }
+                    break;
+                case "Callout":
+                    using (var font = new Font("Segoe UI",Math.Max(14,weight*4),GraphicsUnit.Pixel)) {
+                        var rect = CalloutBounds(g,font,text,start,box);
+                        if (rect.Width < 18 || rect.Height < 18) break;
+                        using (var bubble = Rounded(rect,7)) g.FillPath(solid,bubble);
+                        g.FillPolygon(solid,CalloutTail(rect));
+                        g.DrawString(text,font,color.GetBrightness()>0.55f ? Brushes.Black : Brushes.White,Rectangle.Inflate(rect,-8,-5));
+                    }
+                    break;
+                case "Text":
+                    using (var font = new Font("Bahnschrift", Math.Max(12,weight*4),FontStyle.Bold,GraphicsUnit.Pixel))
+                        g.DrawString(text,font,solid,start);
+                    break;
+            }
+        }
+    }
+
+    static Rectangle CalloutBounds(Graphics g,Font font,string text,Point start,Rectangle box) {
+        if (box.Width >= 34 && box.Height >= 26) return box;
+        var measured = g.MeasureString(text,font,240);
+        return new Rectangle(start.X,start.Y,(int)measured.Width+24,(int)measured.Height+18);
+    }
+
+    static Point[] CalloutTail(Rectangle rect) {
+        return new[] { new Point(rect.Left+10,rect.Bottom-2), new Point(rect.Left+24,rect.Bottom-2),
+            new Point(rect.Left+8,rect.Bottom+10) };
+    }
+
+    static void DrawSamplingEffect(Bitmap image,Rectangle box,bool blur) {
+        int block = blur ? 12 : 20;
+        using (var small = new Bitmap(Math.Max(1,box.Width/block),Math.Max(1,box.Height/block)))
+        using (var attributes = new ImageAttributes()) {
+            attributes.SetWrapMode(WrapMode.TileFlipXY);
+            using (var scale = Graphics.FromImage(small)) {
+                scale.CompositingMode = CompositingMode.SourceCopy;
+                scale.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                scale.DrawImage(image,new Rectangle(Point.Empty,small.Size),box.X,box.Y,box.Width,box.Height,GraphicsUnit.Pixel,attributes);
+            }
+            using (var g = Graphics.FromImage(image)) {
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.InterpolationMode = blur ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.SetClip(box);
+                g.DrawImage(small,box,0,0,small.Width,small.Height,GraphicsUnit.Pixel,attributes);
+            }
+        }
+    }
+
+    void Commit(EditState state) {
+        var image = RenderState(state);
+        undo.Push(editState);
         if (undo.Count > 10) {
-            var recent = undo.ToArray(); undo.Clear(); recent[10].Dispose();
+            var recent = undo.ToArray(); undo.Clear();
             for (int i = 9; i >= 0; i--) undo.Push(recent[i]);
         }
-        Clear(redo); ReplaceEditingImage(image);
+        redo.Clear(); editState = state; ReplaceEditingImage(image);
     }
-    void Travel(Stack<Bitmap> from, Stack<Bitmap> to) {
+    void Travel(Stack<EditState> from, Stack<EditState> to) {
         if (from.Count == 0) return;
-        to.Push(current); ReplaceEditingImage(from.Pop());
+        var image = RenderState(from.Peek());
+        to.Push(editState);
+        editState = from.Pop();
+        selectedAnnotation = -1;
+        ReplaceEditingImage(image);
     }
     void UpdatePreviewImage() {
         var display = current == null ? null : new Bitmap(current);
@@ -191,11 +222,23 @@ sealed partial class MainWindow {
         if (previous != null) previous.Dispose();
     }
     void ReplaceEditingImage(Bitmap image) {
-        current = image; UpdatePreviewImage(); ResetGeometryFrame();
+        var old = current;
+        current = image;
+        old.Dispose();
+        UpdatePreviewImage(); ResetGeometryFrame();
         SetStatus(image.Width + " × " + image.Height + " px · Copy or save to export your edits.");
     }
-    static void Clear(Stack<Bitmap> images) { while (images.Count > 0) images.Pop().Dispose(); }
-    void ResetEditor() { activeHistory = null; stepNumber = 1; Clear(undo); Clear(redo); editor.Enabled = current != null; EndGeometry(); RefreshInspector(); }
+    void ResetEditor() {
+        activeHistory = null;
+        stepNumber = 1;
+        selectedAnnotation = -1;
+        editState = new EditState();
+        undo.Clear();
+        redo.Clear();
+        editor.Enabled = current != null;
+        EndGeometry();
+        RefreshInspector();
+    }
     void ResizeImage() {
         string value = Ask("Resize image","Width × height in pixels",current.Width + " x " + current.Height);
         if (value == null) return;
@@ -204,7 +247,7 @@ sealed partial class MainWindow {
         if (parts.Length != 2 || !int.TryParse(parts[0],out width) || !int.TryParse(parts[1],out height) ||
             width < 1 || height < 1 || (long)width*height > 64000000)
             throw new ArgumentException("Enter a valid width and height, up to 64 megapixels.");
-        Commit(ResampleImage(current,new Size(width,height)));
+        CommitGeometry(Rectangle.Empty,new Size(width,height));
     }
     string Ask(string title, string label, string value) {
         using (var form = new Form { Text = title, Font = Font, BackColor = PanelColor, ForeColor = Ink,
@@ -223,10 +266,10 @@ sealed partial class MainWindow {
         }
     }
     void BuildHistory(Panel panel) {
-        var filter = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 37, WrapContents = false, BackColor = PanelColor };
+        var filter = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = PanelColor };
         filter.Controls.Add(new Label { Text = "Capture history", Width = 115, Height = 31,
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Ink });
-        search.Width = 158;
+        search.Width = 116;
         search.Margin = new Padding(3,5,8,0);
         search.BorderStyle = BorderStyle.FixedSingle;
         search.BackColor = Surface;
@@ -240,6 +283,11 @@ sealed partial class MainWindow {
         var previous = Caption("\u2039","Previous captures",delegate { ((HistoryStrip)history).ScrollBy(-3); });
         var next = Caption("\u203A","Next captures",delegate { ((HistoryStrip)history).ScrollBy(3); });
         filter.Controls.Add(previous); filter.Controls.Add(next);
+        deleteHistory = ActionButton("Delete",delegate { ActionSafe(DeleteSelectedHistory); });
+        clearHistory = ActionButton("Clear history",delegate { ActionSafe(ConfirmClearHistory); });
+        filter.Controls.Add(deleteHistory);
+        filter.Controls.Add(clearHistory);
+        Hint(deleteHistory,"Delete the selected capture from history.");
         Hint(previous,"Scroll left through capture history."); Hint(next,"Scroll right through capture history.");
         panel.Controls.Add(filter);
         history.BringToFront();
@@ -252,6 +300,49 @@ sealed partial class MainWindow {
         favorites.CheckedChanged += delegate { ReloadHistory(); };
         Hint(history,"Select a capture to open it. Use the mouse wheel or arrow buttons to browse.");
     }
+    string[] HistoryFiles() {
+        return Directory.GetFiles(historyPath,"*.png").Where(path =>
+            string.Equals(Path.GetExtension(path),".png",StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    void DeleteSelectedHistory() {
+        var item = history.SelectedItem as HistoryItem;
+        if (item != null) DeleteHistoryEntries(new[] {item.Path});
+    }
+
+    void ConfirmClearHistory() {
+        var paths = HistoryFiles();
+        if (paths.Length == 0) return;
+        if (MessageBox.Show(this,"Delete all captures from SnipForge history, including captures hidden by filters?",
+            "Clear capture history",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            DeleteHistoryEntries(paths);
+    }
+
+    void DeleteHistoryEntries(string[] paths) {
+        var directory = new DirectoryInfo(historyPath);
+        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("The history folder is redirected. History was not deleted.");
+        int deleted = 0;
+        string error = null;
+        foreach (string path in paths) {
+            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)),directory.FullName,StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetExtension(path),".png",StringComparison.OrdinalIgnoreCase))
+                continue;
+            try {
+                File.Delete(path+".star");
+                File.Delete(path+".txt");
+                File.Delete(path);
+                if (string.Equals(activeHistory,path,StringComparison.OrdinalIgnoreCase)) activeHistory = null;
+                deleted++;
+            } catch (IOException ex) { error = ex.Message; }
+              catch (UnauthorizedAccessException ex) { error = ex.Message; }
+        }
+        history.ClearSelected();
+        ReloadHistory(false);
+        SetStatus(deleted + (deleted == 1 ? " capture deleted from history." : " captures deleted from history.") +
+            (error == null ? "" : " Some captures could not be deleted. " + error));
+    }
+
     void VisibleHistoryClear() {
         history.Items.Clear();
         foreach (var thumbnail in thumbnails.Values) thumbnail.Dispose();
@@ -350,8 +441,9 @@ sealed partial class MainWindow {
     }
     void HideToolbar() { if (toolbar != null) toolbar.Hide(); }
     void DisposeStudio() {
-        Clear(undo); Clear(redo); VisibleHistoryClear();
+        undo.Clear(); redo.Clear(); VisibleHistoryClear();
+        if (editorSource != null) editorSource.Dispose();
         if (toolbar != null) toolbar.Dispose();
-        DisposeMedia(); exitSignal.Dispose();
+        DisposeMedia(); if (exitSignal != null) exitSignal.Dispose();
     }
 }

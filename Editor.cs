@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -28,7 +28,7 @@ sealed partial class MainWindow {
         editor.Padding = new Padding(7,5,3,5);
         editor.Margin = new Padding(0,0,0,8);
         foreach (var pair in new[] {
-            "Arrow|\u2197", "Text|T", "Callout|\u25B1", "Step|1", "Rectangle|\u25A1", "Ellipse|\u25CB",
+            MoveTool+"|\u2725", "Arrow|\u2197", "Text|T", "Callout|\u25B1", "Step|1", "Rectangle|\u25A1", "Ellipse|\u25CB",
             "Freehand|\u223F", "Highlight|\u2584", "Redact|\u25A0", "Blur|\u2592", "Pixelate|\u259A",
             "Crop|\u2317", "Resize|\u2922"
         }) {
@@ -69,6 +69,8 @@ sealed partial class MainWindow {
             if (preview.Capture) return;
             if (dragHandle >= 0) { editFrame = dragFrame; dragHandle = -1; geometryPending = editFrame != InsetImageBounds(); UpdateLiveSize(); }
             drawing = false;
+            movingAnnotation = false;
+            moveOffset = Point.Empty;
             preview.Invalidate();
         };
         preview.Resize += delegate { if (IsTransform && current != null && dragHandle < 0) ResetGeometryFrame(); };
@@ -85,6 +87,7 @@ sealed partial class MainWindow {
 
     static string ToolInstruction(string tool) {
         switch (tool) {
+            case MoveTool: return "Click an annotation to select it, then drag it to move it.";
             case "Arrow": return "Drag from the tail to the arrow tip.";
             case "Text": return "Click where you want to add a text label.";
             case "Callout": return "Drag a box and add a note.";
@@ -100,7 +103,9 @@ sealed partial class MainWindow {
 
     void SelectEditorTool(string name) {
         EndGeometry();
+        selectedAnnotation = -1;
         selectedTool = name;
+        preview.Cursor = name == MoveTool ? Cursors.Default : Cursors.Cross;
         ResetGeometryFrame();
         RefreshInspector();
         preview.Invalidate();
@@ -170,9 +175,7 @@ sealed partial class MainWindow {
             if (current == null) return;
             ActionSafe(delegate {
                 EndGeometry();
-                var image = new Bitmap(current);
-                image.RotateFlip(kind);
-                Commit(image);
+                CommitGeometry(Rectangle.Empty,current.Size,kind);
                 ResetGeometryFrame();
             });
         });
@@ -204,6 +207,8 @@ sealed partial class MainWindow {
     void EndGeometry() {
         dragHandle = -1;
         drawing = false;
+        movingAnnotation = false;
+        moveOffset = Point.Empty;
         if (preview.Capture) preview.Capture = false;
         ResetGeometryFrame();
     }
@@ -230,7 +235,7 @@ sealed partial class MainWindow {
         var size = current.Size;
         if (geometryPending) size = Tool == "Crop" ? SourceCrop().Size : ResizeDimensions();
         liveSize.Text = Tool == "Step" ? "Next marker: " + stepNumber : size.Width + " \u00D7 " + size.Height + " px";
-        if (!IsTransform && Tool != "Step" && Tool != "Redact" && Tool != "Blur" && Tool != "Pixelate")
+        if (!IsTransform && Tool != "Step" && Tool != "Redact" && Tool != "Blur" && Tool != "Pixelate" && Tool != MoveTool)
             liveSize.Text += "   \u00B7   " + lineWeight + " pt";
     }
 
@@ -239,10 +244,10 @@ sealed partial class MainWindow {
         if (Tool == "Crop") {
             var crop = SourceCrop();
             if (crop.Width < 1 || crop.Height < 1) return;
-            Commit(current.Clone(crop,PixelFormat.Format32bppArgb));
+            CommitGeometry(crop,crop.Size);
         } else {
             Size size = ResizeDimensions();
-            Commit(ResampleImage(current,size));
+            CommitGeometry(Rectangle.Empty,size);
         }
         ResetGeometryFrame();
     }
@@ -323,6 +328,7 @@ sealed partial class MainWindow {
             }
             return;
         }
+        if (Tool == MoveTool) { PaintAnnotationSelection(e.Graphics); return; }
         if (!drawing) return;
         var a = PreviewPoint(anchor);
         var b = PreviewPoint(tip);
@@ -338,6 +344,7 @@ sealed partial class MainWindow {
 
     void EditorDown(object sender,MouseEventArgs e) {
         if (current == null || e.Button != MouseButtons.Left) return;
+        if (Tool == MoveTool) { BeginAnnotationMove(e.Location); return; }
         if (IsTransform) {
             dragHandle = HandleAt(e.Location);
             if (dragHandle < 0) return;
@@ -355,6 +362,11 @@ sealed partial class MainWindow {
 
     void EditorMove(object sender,MouseEventArgs e) {
         if (current == null) return;
+        if (Tool == MoveTool) {
+            if (movingAnnotation) UpdateAnnotationMove(e.Location);
+            preview.Cursor = movingAnnotation || AnnotationAt(e.Location) >= 0 ? Cursors.SizeAll : Cursors.Default;
+            return;
+        }
         if (IsTransform) {
             int handle = dragHandle < 0 ? HandleAt(e.Location) : dragHandle;
             var cursors = new[] { Cursors.SizeNWSE,Cursors.SizeNS,Cursors.SizeNESW,Cursors.SizeWE,
@@ -377,6 +389,7 @@ sealed partial class MainWindow {
 
     void EditorUp(object sender,MouseEventArgs e) {
         if (e.Button != MouseButtons.Left) return;
+        if (movingAnnotation) { FinishAnnotationMove(e.Location); return; }
         if (dragHandle >= 0) {
             EditorMove(sender,e);
             dragHandle = -1;
@@ -394,15 +407,23 @@ sealed partial class MainWindow {
                 value = Ask("Add " + Tool.ToLowerInvariant(),"Text","");
                 if (string.IsNullOrWhiteSpace(value)) return;
             } else if (Tool == "Step") value = stepNumber.ToString();
-            var image = RenderEdit(current,Tool,anchor,tip,strokes,mark,value,lineWeight);
-            if (image == null) return;
-            if (Tool == "Step") stepNumber++;
-            Commit(image);
+            if (Tool == "Arrow" && anchor == tip) return;
+            if (Tool == "Freehand" && !strokes.Any(point => point != anchor)) return;
+            if (Tool != "Arrow" && Tool != "Freehand" && Tool != "Text" && Tool != "Step" && Tool != "Callout" &&
+                (anchor.X == tip.X || anchor.Y == tip.Y)) return;
+            var annotation = new Annotation { Tool = Tool, Text = value, Start = anchor, End = tip, Color = mark,
+                Weight = lineWeight, Stage = editState.Geometry.Length, Canvas = current.Size,
+                Points = Tool == "Freehand" ? new List<Point>(strokes) : null };
+            Commit(new EditState { Annotations = editState.Annotations.Concat(new[] {annotation}).ToArray(), Geometry = editState.Geometry });
+            if (Tool == "Step") { stepNumber++; UpdateLiveSize(); }
         });
         preview.Invalidate();
     }
 
     protected override bool ProcessCmdKey(ref Message message, Keys keys) {
+        if (Tool == MoveTool && keys == Keys.Escape) {
+            selectedAnnotation = -1; EndGeometry(); return true;
+        }
         if (current != null && IsTransform && keys == Keys.Escape) { EndGeometry(); return true; }
         if (current != null && IsTransform && keys == Keys.Enter) { ActionSafe(ApplyGeometry); return true; }
         return base.ProcessCmdKey(ref message,keys);
@@ -418,7 +439,7 @@ sealed partial class MainWindow {
             glyph=icon;
             FlatStyle=FlatStyle.Flat;
             AccessibleName=name;
-            Size=new Size(name == "Rectangle" || name == "Freehand" || name == "Highlight" || name == "Pixelate" ? 74 : 58,49);
+            Size=new Size(name == MoveTool ? 95 : name == "Rectangle" || name == "Freehand" || name == "Highlight" || name == "Pixelate" ? 74 : 58,49);
             Margin=new Padding(2,1,2,1);
             Cursor=Cursors.Hand;
             SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);

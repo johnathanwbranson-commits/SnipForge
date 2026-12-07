@@ -24,7 +24,7 @@ static class RecordingBarSmoke {
             using (var fixture = new Form { FormBorderStyle = FormBorderStyle.None, TopMost = true,
                 StartPosition = FormStartPosition.Manual, Location = new Point(70,160), ClientSize = new Size(320,240),
                 BackColor = Color.DarkSlateBlue, ShowInTaskbar = false })
-            using (var app = new MainWindow(activation,data)) {
+            using (var app = new MainWindow(activation,data,true)) {
                 fixture.Controls.Add(new Label { Text = "SnipForge recording test", Dock = DockStyle.Fill,
                     ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter });
                 fixture.Show();

@@ -15,8 +15,8 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 | Capture a screen | Region, window, full desktop, delayed capture, and vertical scrolling capture |
 | Explain a step | Arrows, callouts, numbered markers, text, shapes, highlights, and freehand drawing |
 | Hide sensitive details | Manually cover areas with solid redaction, blur, or pixelation |
-| Edit and export | On-canvas crop and resize handles, rotate and flip, undo and redo, PNG/JPEG, and clipboard |
-| Reuse a capture | Search local history, star frequently used snips, or extract text with Windows OCR |
+| Edit and export | Select/Move annotations, on-canvas crop and resize handles, rotate and flip, undo and redo, PNG/JPEG, and clipboard |
+| Reuse a capture | Search or star captures, delete one entry or clear local history, and extract text with Windows OCR |
 | Record a demo | MP4 or GIF with a floating timer and Stop button. Requires FFmpeg. |
 
 ![SnipForge crop handles framing the sample capture](docs/images/crop.png)
@@ -25,7 +25,7 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 
 1. Download `SnipForge-Setup.exe` from the [latest release](https://github.com/johnathanwbranson-commits/SnipForge/releases/latest) and run it on 64-bit Windows. This build is unsigned.
 2. Open SnipForge from Start or the desktop. Press **Ctrl+Shift+F9** and drag to capture a region.
-3. Choose an editor tool. Then select **Copy image** to paste the result or **Save image** to export it.
+3. Choose an editor tool. To reposition an annotation in the open editor, choose **Select/Move** and drag it. Then select **Copy image** to paste the result or **Save image** to export it.
 4. Use **Ctrl+Shift+F8** to start a recording. Choose a destination and use **Stop** on the floating bar when finished. Both shortcuts can be changed in **Settings**.
 
 SnipForge uses .NET Framework 4.8. Recording requires FFmpeg on your Windows PATH or in the installed app directory. The installer does not include FFmpeg. Text extraction uses Windows OCR with an installed OCR language. Captures are stored locally. Manually redacting an edited export does not change the original in capture history.

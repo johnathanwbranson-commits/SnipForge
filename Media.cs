@@ -230,7 +230,8 @@ sealed partial class MainWindow {
                 if (process.ExitCode != 0) throw new InvalidOperationException((await errors).Trim());
             }
             if (string.IsNullOrWhiteSpace(output)) { SetStatus("No text was found."); return; }
-            if (path != null) File.WriteAllText(path+".txt",output);
+            // The capture may have been deleted while the OCR process was running.
+            if (path != null && File.Exists(path)) File.WriteAllText(path+".txt",output);
             using (var dialog = new Form { Text = "Extracted text", BackColor = PanelColor, ForeColor = Ink, Font = Font,
                 StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(600,365) }) {
                 var box = new TextBox { Dock = DockStyle.Fill, Multiline = true, Text = output, ReadOnly = true,
