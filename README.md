@@ -6,9 +6,14 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 
 [Download the Windows installer](https://github.com/johnathanwbranson-commits/SnipForge/releases/latest) · [Visit the project site](https://johnathanwbranson-commits.github.io/SnipForge/)
 
-![SnipForge editing a sample purchase order lookup with an arrow, a callout, and a numbered marker](docs/images/editor.png)
+![SnipForge 2.3.1 editor with the labeled sidebar, scissors logo, and a synthetic line-art sample](docs/images/editor.png)
 
-## New in 2.3.0
+## New in 2.3.1
+
+- The grouped sidebar keeps every label readable even in a compact window.
+- A branded header, custom controls, and a cleaner editor and history strip bring the redesigned interface together.
+
+## Added in 2.3.0
 
 - Move placed annotations with **Select/Move**. Undo reverts the entire move.
 - Use **Delete** or **Clear history** to remove saved history copies without deleting separate exports.
@@ -24,7 +29,7 @@ SnipForge was built to replace Snagit in the daily workflow: grab a screenshot, 
 | Reuse a capture | Search or star captures, delete one entry or clear local history, and extract text with Windows OCR |
 | Record a demo | MP4 or GIF with a floating timer and Stop button. Requires FFmpeg. |
 
-![SnipForge crop handles framing the sample capture](docs/images/crop.png)
+![SnipForge 2.3.1 compact editor with Crop selected](docs/images/crop.png)
 
 ## Getting started
 

@@ -1,4 +1,4 @@
-# SnipForge 2.3.1 candidate test results
+# SnipForge 2.3.1 test results
 
 Built the x64 app and unsigned setup with the existing .NET Framework compiler. Both report file version `2.3.1.0`. The app embedded in setup matches the standalone EXE by SHA-256.
 
@@ -14,8 +14,7 @@ The fixture rendered the actual WinForms controls at **96 DPI (100%)**, using **
 
 ## Visual proof
 
-- Normal window with Scrolling capture focused. [Before](proof/before-normal.png) · [After](proof/after-normal.png)
-- Minimum window with Delayed capture focused and Crop selected in the updated editor. [Before](proof/before-minimum.png) · [After](proof/after-minimum.png)
-- Empty canvas with synthetic history entries. [After](proof/after-empty.png)
+- [Normal window](docs/images/editor.png) with Scrolling capture focused.
+- [Compact window](docs/images/crop.png) with Crop selected.
 
 All images came from `DrawToBitmap` on isolated fixture windows. The sample graphics and history were synthetic. The runs used checkout-local disposable data. The installed 2.3.0 app, shortcut, preferences and history were left alone.
